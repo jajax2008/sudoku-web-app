@@ -3,85 +3,144 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#ffffff">
-    <title>Sudoku - Modern Puzzle App</title>
+    <meta name="theme-color" content="#6366f1">
+    <title>Sudoku — Modern Puzzle</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <div class="ambient-glow"></div>
+    <canvas id="confetti" class="confetti-canvas"></canvas>
+
     <header class="app-header">
         <div class="header-left">
-            <button id="menuBtn" class="icon-btn" aria-label="Open menu">☰</button>
-            <h1>Sudoku</h1>
+            <button id="menuBtn" class="icon-btn" aria-label="Open menu">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+            <div class="brand">
+                <div class="logo-icon">🧩</div>
+                <h1>Sudoku</h1>
+            </div>
         </div>
         <div class="header-right">
-            <span id="timer" class="timer">00:00</span>
-            <button id="pauseBtn" class="icon-btn" aria-label="Pause timer">⏸</button>
-            <button id="themeBtn" class="icon-btn" aria-label="Toggle theme">🌙</button>
-            <button id="newGameBtn" class="icon-btn" aria-label="New game">↻</button>
+            <div id="timer" class="timer" title="Elapsed time">00:00</div>
+            <button id="pauseBtn" class="icon-btn" aria-label="Pause game">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            </button>
+            <button id="themeBtn" class="icon-btn" aria-label="Toggle theme">
+                <!-- Dynamically updated -->
+            </button>
+            <button id="newGameBtn" class="icon-btn primary-icon-btn" aria-label="New game">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6"/><path d="M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+            </button>
         </div>
     </header>
 
     <div class="toolbar">
-        <select id="difficulty" class="difficulty-select">
-            <option value="easy">Easy</option>
-            <option value="medium" selected>Medium</option>
-            <option value="hard">Hard</option>
-            <option value="expert">Expert</option>
-        </select>
-        <button id="hintBtn" class="toolbar-btn">💡 Hint</button>
-        <button id="undoBtn" class="toolbar-btn">↩ Undo</button>
-        <button id="notesBtn" class="toolbar-btn notes-toggle" aria-pressed="false">✏️ Notes</button>
+        <div class="select-wrapper">
+            <select id="difficulty" class="difficulty-select" aria-label="Select difficulty">
+                <option value="easy">Easy</option>
+                <option value="medium" selected>Medium</option>
+                <option value="hard">Hard</option>
+                <option value="expert">Expert</option>
+            </select>
+        </div>
+        <div class="toolbar-actions">
+            <button id="undoBtn" class="toolbar-btn" aria-label="Undo last move">
+                <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+                <span>Undo</span>
+            </button>
+            <button id="eraseBtn" class="toolbar-btn" aria-label="Erase cell">
+                <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16C2 15 2 13 3 12L13 2C14 1 16 1 17 2L21 6C22 7 22 9 21 10L11 20"/><path d="M18 11l-5-5"/></svg>
+                <span>Erase</span>
+            </button>
+            <button id="notesBtn" class="toolbar-btn notes-toggle" aria-pressed="false">
+                <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                <span>Notes</span>
+            </button>
+            <button id="hintBtn" class="toolbar-btn hint-btn" aria-label="Get hint">
+                <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1.3.5 2.6 1.5 3.5.8.8 1.3 1.5 1.5 2.5"/></svg>
+                <span>Hint</span>
+            </button>
+        </div>
     </div>
 
     <main class="main">
-        <div class="board-container">
-            <div id="board" class="sudoku-board" role="grid" aria-label="Sudoku board"></div>
+        <div class="board-wrapper">
+            <div class="board-container">
+                <div id="board" class="sudoku-board" role="grid" aria-label="Sudoku board"></div>
+            </div>
         </div>
 
-        <div class="numpad">
-            <button class="num-btn" data-num="1">1</button>
-            <button class="num-btn" data-num="2">2</button>
-            <button class="num-btn" data-num="3">3</button>
-            <button class="num-btn" data-num="4">4</button>
-            <button class="num-btn" data-num="5">5</button>
-            <button class="num-btn" data-num="6">6</button>
-            <button class="num-btn" data-num="7">7</button>
-            <button class="num-btn" data-num="8">8</button>
-            <button class="num-btn" data-num="9">9</button>
-            <button class="num-btn delete-btn" data-action="delete" aria-label="Erase cell">⌫</button>
+        <div class="numpad-container">
+            <div class="numpad">
+                <button class="num-btn" data-num="1"><span class="num">1</span><span class="count" id="count-1">9</span></button>
+                <button class="num-btn" data-num="2"><span class="num">2</span><span class="count" id="count-2">9</span></button>
+                <button class="num-btn" data-num="3"><span class="num">3</span><span class="count" id="count-3">9</span></button>
+                <button class="num-btn" data-num="4"><span class="num">4</span><span class="count" id="count-4">9</span></button>
+                <button class="num-btn" data-num="5"><span class="num">5</span><span class="count" id="count-5">9</span></button>
+                <button class="num-btn" data-num="6"><span class="num">6</span><span class="count" id="count-6">9</span></button>
+                <button class="num-btn" data-num="7"><span class="num">7</span><span class="count" id="count-7">9</span></button>
+                <button class="num-btn" data-num="8"><span class="num">8</span><span class="count" id="count-8">9</span></button>
+                <button class="num-btn" data-num="9"><span class="num">9</span><span class="count" id="count-9">9</span></button>
+            </div>
         </div>
     </main>
 
     <!-- Pause Overlay -->
     <div id="pauseOverlay" class="overlay hidden">
-        <div class="pause-card card">
+        <div class="pause-card card glass">
+            <div class="overlay-icon">⏸</div>
             <h2>Game Paused</h2>
-            <button id="resumeBtn" class="primary-btn">Resume</button>
+            <p class="overlay-subtitle">Take a breather! Your timer is paused.</p>
+            <button id="resumeBtn" class="primary-btn">Resume Game</button>
             <button id="restartBtn" class="secondary-btn">New Game</button>
         </div>
     </div>
 
     <!-- Win Celebration Overlay -->
     <div id="winOverlay" class="overlay hidden">
-        <div class="win-card card">
-            <div class="celebration">🎉</div>
+        <div class="win-card card glass">
+            <div class="celebration celebration-badge">🏆</div>
             <h2>Puzzle Solved!</h2>
+            <p class="overlay-subtitle">Outstanding work! You conquered this Sudoku grid.</p>
             <div class="win-stats">
-                <span><strong>Time:</strong> <span id="winTime">00:00</span></span>
-                <span><strong>Difficulty:</strong> <span id="winDifficulty">Medium</span></span>
+                <div class="stat-box">
+                    <span class="stat-label">Time</span>
+                    <span id="winTime" class="stat-value">00:00</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Difficulty</span>
+                    <span id="winDifficulty" class="stat-value">Medium</span>
+                </div>
             </div>
-            <button id="playAgainBtn" class="primary-btn">Play Again</button>
+            <button id="playAgainBtn" class="primary-btn">Play Next Puzzle</button>
         </div>
     </div>
 
     <!-- Side/Main Menu Overlay -->
     <div id="menuOverlay" class="overlay hidden">
-        <div class="menu-card card">
-            <h2>Menu</h2>
-            <button id="menuNewGame" class="menu-item">✨ New Game</button>
-            <button id="menuDifficulty" class="menu-item">🎮 Difficulty: <span id="menuDiffText">Medium</span></button>
-            <button id="menuTheme" class="menu-item">🎨 Theme: <span id="menuThemeText">Light</span></button>
-            <button id="menuClose" class="menu-item close-item">Close</button>
+        <div class="menu-card card glass">
+            <div class="menu-header">
+                <h2>Menu</h2>
+            </div>
+            <div class="menu-body">
+                <button id="menuNewGame" class="menu-item">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+                    <span>New Game</span>
+                </button>
+                <button id="menuDifficulty" class="menu-item">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+                    <span>Difficulty: <strong id="menuDiffText">Medium</strong></span>
+                </button>
+                <button id="menuTheme" class="menu-item">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+                    <span>Theme: <strong id="menuThemeText">Light</strong></span>
+                </button>
+            </div>
+            <button id="menuClose" class="secondary-btn close-item">Close</button>
         </div>
     </div>
 
