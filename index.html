@@ -1,22 +1,23 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#ffffff">
-    <title>Sudoku</title>
+    <title>Sudoku - Modern Puzzle App</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <header class="app-header">
         <div class="header-left">
-            <button id="menuBtn" class="icon-btn" aria-label="Open menu">\(\boxed{☰}\)</button>
+            <button id="menuBtn" class="icon-btn" aria-label="Open menu">☰</button>
             <h1>Sudoku</h1>
         </div>
         <div class="header-right">
             <span id="timer" class="timer">00:00</span>
-            <button id="themeBtn" class="icon-btn" aria-label="Toggle theme">\(\boxed{🌓}\)</button>
-            <button id="newGameBtn" class="icon-btn" aria-label="New game">\(\boxed{↻}\)</button>
+            <button id="pauseBtn" class="icon-btn" aria-label="Pause timer">⏸</button>
+            <button id="themeBtn" class="icon-btn" aria-label="Toggle theme">🌙</button>
+            <button id="newGameBtn" class="icon-btn" aria-label="New game">↻</button>
         </div>
     </header>
 
@@ -27,39 +28,40 @@
             <option value="hard">Hard</option>
             <option value="expert">Expert</option>
         </select>
-        <button id="hintBtn" class="toolbar-btn">Hint</button>
-        <button id="undoBtn" class="toolbar-btn">Undo</button>
-        <button id="notesBtn" class="toolbar-btn notes-toggle" aria-pressed="false">Notes</button>
+        <button id="hintBtn" class="toolbar-btn">💡 Hint</button>
+        <button id="undoBtn" class="toolbar-btn">↩ Undo</button>
+        <button id="notesBtn" class="toolbar-btn notes-toggle" aria-pressed="false">✏️ Notes</button>
     </div>
 
-    <div class="board-container">
-        <div id="board" class="sudoku-board" role="grid" aria-label="Sudoku board"></div>
-    </div>
+    <main class="main">
+        <div class="board-container">
+            <div id="board" class="sudoku-board" role="grid" aria-label="Sudoku board"></div>
+        </div>
 
-    <div class="numpad">
-        <button class="num-btn" data-num="1">1</button>
-        <button class="num-btn" data-num="2">2</button>
-        <button class="num-btn" data-num="3">3</button>
-        <button class="num-btn" data-num="4">4</button>
-        <button class="num-btn" data-num="5">5</button>
-        <button class="num-btn" data-num="6">6</button>
-        <button class="num-btn" data-num="7">7</button>
-        <button class="num-btn" data-num="8">8</button>
-        <button class="num-btn" data-num="9">9</button>
-        <button class="num-btn delete-btn" data-action="delete">⌫</button>
-        <button class="num-btn clear-btn" data-action="clear">X</button>
-    </div>
+        <div class="numpad">
+            <button class="num-btn" data-num="1">1</button>
+            <button class="num-btn" data-num="2">2</button>
+            <button class="num-btn" data-num="3">3</button>
+            <button class="num-btn" data-num="4">4</button>
+            <button class="num-btn" data-num="5">5</button>
+            <button class="num-btn" data-num="6">6</button>
+            <button class="num-btn" data-num="7">7</button>
+            <button class="num-btn" data-num="8">8</button>
+            <button class="num-btn" data-num="9">9</button>
+            <button class="num-btn delete-btn" data-action="delete" aria-label="Erase cell">⌫</button>
+        </div>
+    </main>
 
     <!-- Pause Overlay -->
     <div id="pauseOverlay" class="overlay hidden">
         <div class="pause-card card">
-            <h2>Paused</h2>
+            <h2>Game Paused</h2>
             <button id="resumeBtn" class="primary-btn">Resume</button>
             <button id="restartBtn" class="secondary-btn">New Game</button>
         </div>
     </div>
 
-    <!-- Win Celebration -->
+    <!-- Win Celebration Overlay -->
     <div id="winOverlay" class="overlay hidden">
         <div class="win-card card">
             <div class="celebration">🎉</div>
@@ -72,13 +74,13 @@
         </div>
     </div>
 
-    <!-- Menu -->
+    <!-- Side/Main Menu Overlay -->
     <div id="menuOverlay" class="overlay hidden">
         <div class="menu-card card">
             <h2>Menu</h2>
-            <button id="menuNewGame" class="menu-item">New Game</button>
-            <button id="menuDifficulty" class="menu-item">Difficulty: <span id="menuDiffText">Medium</span></button>
-            <button id="menuTheme" class="menu-item">Theme: <span id="menuThemeText">Light</span></button>
+            <button id="menuNewGame" class="menu-item">✨ New Game</button>
+            <button id="menuDifficulty" class="menu-item">🎮 Difficulty: <span id="menuDiffText">Medium</span></button>
+            <button id="menuTheme" class="menu-item">🎨 Theme: <span id="menuThemeText">Light</span></button>
             <button id="menuClose" class="menu-item close-item">Close</button>
         </div>
     </div>
