@@ -3,22 +3,30 @@
 // ==================== GAME STATE ====================
 const state = {
   grid: [],           // 9x9 solution
-  puzzle: [],         // 9x9 puzzle
+  puzzle: [],         // 9x9 initial puzzle
   userGrid: [],       // 9x9 current user input
-  notes: {},          // cellKey -> Set of note numbers
-  fixed: [],          // 9x9 boolean
-  selected: null,     // {r, c}
+  notes: {},          // cellKey "r,c" -> Set of note numbers (1-9)
+  fixed: [],          // 9x9 boolean (true if initial given cell)
+  selected: null,     // {r, c} or null
   difficulty: 'medium',
   theme: 'light',
   notesMode: false,
   timerRunning: false,
   seconds: 0,
   timerId: null,
-  history: [],        // undo stack
+  history: [],        // undo stack: {r, c, oldVal, oldNotes}
+  mistakes: 0,
+  hintsUsed: 0,
   startTime: null,
 };
 
-const DIFFICULTY_REMOVALS = { easy: 30, medium: 40, hard: 50, expert: 60 };
+// Target number of removed cells per difficulty level
+const DIFFICULTY_REMOVALS = {
+  easy: 38,     // ~43 clues given
+  medium: 48,   // ~33 clues given
+  hard: 53,     // ~28 clues given
+  expert: 57,   // ~24 clues given
+};
 
 // ==================== DOM ELEMENTS ====================
 const boardEl = document.getElementById('board');
@@ -170,7 +178,8 @@ function setupEventListeners() {
   notesBtn.addEventListener('click', () => toggleNotesMode());
 
   numButtons.forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
       const num = btn.dataset.num;
       if (num) inputNumber(parseInt(num, 10));
     });
@@ -210,31 +219,29 @@ function toggleTheme() {
   if (menuThemeText) menuThemeText.textContent = state.theme.charAt(0).toUpperCase() + state.theme.slice(1);
 }
 
-// ==================== SUDOKU GENERATION ====================
-function generateSudoku() {
-  // Generate a guaranteed complete, valid Sudoku grid
-  const grid = Array.from({ length: 9 }, () => Array(9).fill(0));
-  solveSudoku(grid);
+// ==================== ACCURATE SUDOKU SOLVER & GENERATOR ====================
 
-  const solution = grid.map(row => [...row]);
-  const puzzle = grid.map(row => [...row]);
-  const removals = DIFFICULTY_REMOVALS[state.difficulty] || 40;
-  let removed = 0;
-  const positions = [];
-  for (let r = 0; r < 9; r++) {
-    for (let c = 0; c < 9; c++) {
-      positions.push([r, c]);
+/**
+ * Validates if placing `num` at `(r, c)` breaks Sudoku rules.
+ */
+function isValid(grid, r, c, num) {
+  for (let i = 0; i < 9; i++) {
+    if (grid[r][i] === num) return false;
+    if (grid[i][c] === num) return false;
+  }
+  const boxR = Math.floor(r / 3) * 3;
+  const boxC = Math.floor(c / 3) * 3;
+  for (let y = 0; y < 3; y++) {
+    for (let x = 0; x < 3; x++) {
+      if (grid[boxR + y][boxC + x] === num) return false;
     }
   }
-  shuffle(positions);
-  for (const [r, c] of positions) {
-    if (removed >= removals) break;
-    puzzle[r][c] = 0;
-    removed++;
-  }
-  return { puzzle, solution };
+  return true;
 }
 
+/**
+ * Backtracking solver that generates a random complete Sudoku solution grid.
+ */
 function solveSudoku(grid) {
   for (let r = 0; r < 9; r++) {
     for (let c = 0; c < 9; c++) {
@@ -254,17 +261,88 @@ function solveSudoku(grid) {
   return true;
 }
 
-function isValid(grid, r, c, num) {
-  for (let x = 0; x < 9; x++) if (grid[r][x] === num) return false;
-  for (let y = 0; y < 9; y++) if (grid[y][c] === num) return false;
-  const boxR = Math.floor(r / 3) * 3;
-  const boxC = Math.floor(c / 3) * 3;
-  for (let y = 0; y < 3; y++) {
-    for (let x = 0; x < 3; x++) {
-      if (grid[boxR + y][boxC + x] === num) return false;
+/**
+ * Counts number of solutions for a grid up to `limit`.
+ * Used to guarantee puzzle uniqueness.
+ */
+function countSolutions(grid, limit = 2) {
+  let count = 0;
+
+  function solve(g) {
+    let minR = -1, minC = -1, minCandidates = 10;
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        if (g[r][c] === 0) {
+          let candidates = 0;
+          for (let n = 1; n <= 9; n++) {
+            if (isValid(g, r, c, n)) candidates++;
+          }
+          if (candidates < minCandidates) {
+            minCandidates = candidates;
+            minR = r;
+            minC = c;
+          }
+        }
+      }
+    }
+
+    if (minR === -1) {
+      count++;
+      return;
+    }
+
+    if (minCandidates === 0) return;
+
+    for (let num = 1; num <= 9; num++) {
+      if (isValid(g, minR, minC, num)) {
+        g[minR][minC] = num;
+        solve(g);
+        g[minR][minC] = 0;
+        if (count >= limit) return;
+      }
     }
   }
-  return true;
+
+  const tempGrid = grid.map(row => [...row]);
+  solve(tempGrid);
+  return count;
+}
+
+/**
+ * Generates a Sudoku puzzle with a GUARANTEED unique solution.
+ */
+function generateSudoku() {
+  const grid = Array.from({ length: 9 }, () => Array(9).fill(0));
+  solveSudoku(grid);
+
+  const solution = grid.map(row => [...row]);
+  const puzzle = grid.map(row => [...row]);
+  const targetRemovals = DIFFICULTY_REMOVALS[state.difficulty] || 48;
+
+  const positions = [];
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      positions.push([r, c]);
+    }
+  }
+  shuffle(positions);
+
+  let removed = 0;
+  for (const [r, c] of positions) {
+    if (removed >= targetRemovals) break;
+
+    const temp = puzzle[r][c];
+    puzzle[r][c] = 0;
+
+    // Test if puzzle still has exactly 1 solution
+    if (countSolutions(puzzle, 2) === 1) {
+      removed++;
+    } else {
+      puzzle[r][c] = temp; // Revert removal if multiple solutions created
+    }
+  }
+
+  return { puzzle, solution };
 }
 
 function shuffle(array) {
@@ -283,6 +361,8 @@ function startNewGame() {
   state.notes = {};
   state.selected = null;
   state.notesMode = false;
+  state.mistakes = 0;
+  state.hintsUsed = 0;
   notesBtn.setAttribute('aria-pressed', 'false');
   notesBtn.classList.remove('notes-active');
 
@@ -321,14 +401,16 @@ function renderBoard({ stagger = false } = {}) {
       const val = state.userGrid[r][c];
       const key = `${r},${c}`;
 
-      if (fixed) cell.classList.add('fixed');
+      if (fixed) {
+        cell.classList.add('fixed');
+        cell.setAttribute('aria-readonly', 'true');
+      }
 
       if (sel) {
-        // Selected Cell
         if (sel.r === r && sel.c === c) {
           cell.classList.add('selected');
+          cell.setAttribute('aria-selected', 'true');
         } else {
-          // Row, Column, 3x3 Box Highlight
           const inSameRow = sel.r === r;
           const inSameCol = sel.c === c;
           const inSameBox = Math.floor(r / 3) * 3 === selBoxR && Math.floor(c / 3) * 3 === selBoxC;
@@ -337,7 +419,6 @@ function renderBoard({ stagger = false } = {}) {
           }
         }
 
-        // Highlight identical numbers across board
         if (selVal !== 0 && val === selVal) {
           cell.classList.add('same');
         }
@@ -345,6 +426,7 @@ function renderBoard({ stagger = false } = {}) {
 
       if (!fixed && val !== 0 && isUserError(r, c, val)) {
         cell.classList.add('error');
+        cell.setAttribute('aria-invalid', 'true');
       }
 
       const noteSet = state.notes[key];
@@ -362,11 +444,14 @@ function renderBoard({ stagger = false } = {}) {
         cell.textContent = val !== 0 ? val : '';
       }
 
-      cell.addEventListener('click', () => selectCell(r, c));
+      cell.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectCell(r, c, false);
+      });
       cell.addEventListener('keydown', (e) => handleCellKeydown(e, r, c));
 
       if (stagger) {
-        cell.style.animationDelay = `${(r * 9 + c) * 6}ms`;
+        cell.style.animationDelay = `${(r * 9 + c) * 4}ms`;
         cell.classList.add('animate-scale-in');
       }
 
@@ -377,8 +462,11 @@ function renderBoard({ stagger = false } = {}) {
   boardEl.appendChild(fragment);
 }
 
-function selectCell(r, c) {
-  if (state.selected && state.selected.r === r && state.selected.c === c) {
+/**
+ * Selects cell (r, c). If toggle is false, keeps it selected when clicking again.
+ */
+function selectCell(r, c, allowToggle = false) {
+  if (allowToggle && state.selected && state.selected.r === r && state.selected.c === c) {
     state.selected = null;
   } else {
     state.selected = { r, c };
@@ -390,7 +478,7 @@ function getCellEl(r, c) {
   return boardEl.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
 }
 
-// ==================== INPUT HANDLING ====================
+// ==================== INPUT & NOTES MANAGEMENT ====================
 function inputNumber(num) {
   if (!state.selected) return;
   const { r, c } = state.selected;
@@ -398,14 +486,24 @@ function inputNumber(num) {
 
   const oldVal = state.userGrid[r][c];
   const oldNotes = state.notes[`${r},${c}`] ? new Set(state.notes[`${r},${c}`]) : null;
-  pushHistory(r, c, oldVal, oldNotes);
 
   if (state.notesMode) {
+    pushHistory(r, c, oldVal, oldNotes);
     toggleNote(r, c, num);
     state.userGrid[r][c] = 0;
   } else {
+    // If same number already typed, erase it
+    if (oldVal === num) {
+      deleteCell();
+      return;
+    }
+
+    pushHistory(r, c, oldVal, oldNotes);
     delete state.notes[`${r},${c}`];
     state.userGrid[r][c] = num;
+
+    // Auto-remove notes for this number in same row, col, and 3x3 box
+    autoClearNotes(r, c, num);
     popCell(r, c);
   }
 
@@ -414,12 +512,41 @@ function inputNumber(num) {
   checkWin();
 }
 
+/**
+ * Automatically removes note `num` from all cells in same row, column, and 3x3 box.
+ */
+function autoClearNotes(r, c, num) {
+  const boxR = Math.floor(r / 3) * 3;
+  const boxC = Math.floor(c / 3) * 3;
+
+  for (let i = 0; i < 9; i++) {
+    // Clear in row
+    removeSingleNote(r, i, num);
+    // Clear in col
+    removeSingleNote(i, c, num);
+  }
+  // Clear in 3x3 box
+  for (let y = 0; y < 3; y++) {
+    for (let x = 0; x < 3; x++) {
+      removeSingleNote(boxR + y, boxC + x, num);
+    }
+  }
+}
+
+function removeSingleNote(r, c, num) {
+  const key = `${r},${c}`;
+  if (state.notes[key]) {
+    state.notes[key].delete(num);
+    if (state.notes[key].size === 0) delete state.notes[key];
+  }
+}
+
 function popCell(r, c) {
   const el = getCellEl(r, c);
   if (!el) return;
   el.style.transform = 'scale(1.12)';
   el.style.transition = 'transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1)';
-  setTimeout(() => { el.style.transform = ''; }, 150);
+  setTimeout(() => { if (el) el.style.transform = ''; }, 150);
 }
 
 function deleteCell() {
@@ -428,6 +555,8 @@ function deleteCell() {
   if (state.fixed[r][c]) return;
   const oldVal = state.userGrid[r][c];
   const oldNotes = state.notes[`${r},${c}`] ? new Set(state.notes[`${r},${c}`]) : null;
+  if (oldVal === 0 && (!oldNotes || oldNotes.size === 0)) return;
+
   pushHistory(r, c, oldVal, oldNotes);
   state.userGrid[r][c] = 0;
   delete state.notes[`${r},${c}`];
@@ -461,48 +590,65 @@ function undo() {
   const entry = state.history.pop();
   const { r, c, oldVal, oldNotes } = entry;
   state.userGrid[r][c] = oldVal;
-  if (oldNotes) state.notes[`${r},${c}`] = oldNotes;
+  if (oldNotes) state.notes[`${r},${c}`] = new Set(oldNotes);
   else delete state.notes[`${r},${c}`];
   renderBoard();
   updateNumpadCounts();
 }
 
 function giveHint() {
-  if (!state.selected) {
+  let targetCell = state.selected;
+  if (!targetCell || state.fixed[targetCell.r][targetCell.c] || state.userGrid[targetCell.r][targetCell.c] === state.grid[targetCell.r][targetCell.c]) {
+    // Find first empty or incorrect cell
+    targetCell = null;
     for (let r = 0; r < 9; r++) {
       for (let c = 0; c < 9; c++) {
-        if (state.userGrid[r][c] === 0) {
-          applyHint(r, c);
-          return;
+        if (!state.fixed[r][c] && state.userGrid[r][c] !== state.grid[r][c]) {
+          targetCell = { r, c };
+          break;
         }
       }
+      if (targetCell) break;
     }
-    return;
   }
-  const { r, c } = state.selected;
-  if (!state.fixed[r][c]) applyHint(r, c);
+
+  if (targetCell) {
+    const { r, c } = targetCell;
+    state.selected = { r, c };
+    applyHint(r, c);
+  }
 }
 
 function applyHint(r, c) {
-  state.userGrid[r][c] = state.grid[r][c];
+  state.hintsUsed++;
+  const correctNum = state.grid[r][c];
+  state.userGrid[r][c] = correctNum;
   delete state.notes[`${r},${c}`];
+  autoClearNotes(r, c, correctNum);
   popCell(r, c);
   renderBoard();
   updateNumpadCounts();
   checkWin();
 }
 
+/**
+ * Accurate error check: flags duplicate rule conflicts OR incorrect numbers.
+ */
 function isUserError(r, c, val) {
   if (val === 0) return false;
+  // Rule conflict check
   for (let x = 0; x < 9; x++) if (x !== c && state.userGrid[r][x] === val) return true;
   for (let y = 0; y < 9; y++) if (y !== r && state.userGrid[y][c] === val) return true;
   const boxR = Math.floor(r / 3) * 3;
   const boxC = Math.floor(c / 3) * 3;
-  for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) {
-    const rr = boxR + y, cc = boxC + x;
-    if ((rr !== r || cc !== c) && state.userGrid[rr][cc] === val) return true;
+  for (let y = 0; y < 3; y++) {
+    for (let x = 0; x < 3; x++) {
+      const rr = boxR + y, cc = boxC + x;
+      if ((rr !== r || cc !== c) && state.userGrid[rr][cc] === val) return true;
+    }
   }
-  return false;
+  // Solution mismatch check
+  return val !== state.grid[r][c];
 }
 
 function updateNumpadCounts() {
@@ -510,9 +656,13 @@ function updateNumpadCounts() {
   for (let r = 0; r < 9; r++) {
     for (let c = 0; c < 9; c++) {
       const val = state.userGrid[r][c];
-      if (val >= 1 && val <= 9) counts[val]++;
+      // Only count correct placements towards completion count
+      if (val >= 1 && val <= 9 && val === state.grid[r][c]) {
+        counts[val]++;
+      }
     }
   }
+
   for (let n = 1; n <= 9; n++) {
     const remaining = 9 - counts[n];
     const countEl = document.getElementById(`count-${n}`);
@@ -540,7 +690,7 @@ function checkWin() {
     showWinOverlay();
     const boardRect = boardEl.getBoundingClientRect();
     confetti.burst(boardRect.left + boardRect.width / 2, boardRect.top + boardRect.height / 2, 160);
-  }, 300);
+  }, 250);
   return true;
 }
 
@@ -606,12 +756,28 @@ function toggleMenu() {
   }
 }
 
-// ==================== KEYBOARD ====================
+// ==================== KEYBOARD NAVIGATION ====================
 function handleKeyboard(e) {
-  if (e.key >= '1' && e.key <= '9') inputNumber(parseInt(e.key, 10));
-  else if (e.key === 'Backspace' || e.key === 'Delete') deleteCell();
-  else if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) { e.preventDefault(); moveSelection(e.key); }
-  else if (e.key === 'Escape') { state.selected = null; renderBoard(); }
+  // Ignore if user typing inside an input/textarea
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+
+  if (e.key >= '1' && e.key <= '9') {
+    inputNumber(parseInt(e.key, 10));
+  } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
+    deleteCell();
+  } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+    e.preventDefault();
+    moveSelection(e.key);
+  } else if (e.key.toLowerCase() === 'n') {
+    toggleNotesMode();
+  } else if (e.key.toLowerCase() === 'u') {
+    undo();
+  } else if (e.key.toLowerCase() === 'h') {
+    giveHint();
+  } else if (e.key === 'Escape') {
+    state.selected = null;
+    renderBoard();
+  }
 }
 
 function moveSelection(key) {
@@ -620,21 +786,26 @@ function moveSelection(key) {
   if (key === 'ArrowDown') r = Math.min(8, r + 1);
   if (key === 'ArrowLeft') c = Math.max(0, c - 1);
   if (key === 'ArrowRight') c = Math.min(8, c + 1);
-  selectCell(r, c);
+  selectCell(r, c, false);
 }
 
 function handleCellKeydown(e, r, c) {
-  if (e.key >= '1' && e.key <= '9') { e.preventDefault(); selectCell(r, c); inputNumber(parseInt(e.key, 10)); }
-  else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); deleteCell(); }
-  else if (e.key === 'Tab') {
+  if (e.key >= '1' && e.key <= '9') {
+    e.preventDefault();
+    selectCell(r, c, false);
+    inputNumber(parseInt(e.key, 10));
+  } else if (e.key === 'Backspace' || e.key === 'Delete') {
+    e.preventDefault();
+    deleteCell();
+  } else if (e.key === 'Tab') {
     e.preventDefault();
     const next = e.shiftKey ? getPrevCell(r, c) : getNextCell(r, c);
-    selectCell(next.r, next.c);
+    selectCell(next.r, next.c, false);
   }
 }
 
 function getNextCell(r, c) { let nr = r, nc = c + 1; if (nc > 8) { nr = (r + 1) % 9; nc = 0; } return { r: nr, c: nc }; }
-function getPrevCell(r, c) { let nr = r, nc = c + 1; if (nc < 0) { nr = (r - 1 + 9) % 9; nc = 8; } return { r: nr, c: nc }; }
+function getPrevCell(r, c) { let nr = r, nc = c - 1; if (nc < 0) { nr = (r - 1 + 9) % 9; nc = 8; } return { r: nr, c: nc }; }
 
 // ==================== BOOT ====================
 document.addEventListener('DOMContentLoaded', init);
